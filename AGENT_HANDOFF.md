@@ -162,15 +162,20 @@ universal speedup.
   report). It does not replace the older results, supports no CXL hardware claim,
   and tests no power loss.
 - README and result reports now state the current implementation and scope.
-- Focused shared-memory tests and race checks passed after the fix. The broader
-  final review and full-repository checks are pending the maintainers' go-ahead.
-  Do not describe submission readiness as verified until that review is done.
+- **Final repository review (30 November 2026, commit 49d19b7):** `gofmt`,
+  `go build`, `go vet`, `go mod verify` and a clean `go mod tidy` passed, as did
+  `go test`, `go test -race` and five repeated race runs (coverage 80-86% in the
+  three tested packages; `cmd/` has no tests). The code was read against the
+  invariants above with no correctness findings. Every headline number in the
+  reports was recomputed from the committed summary CSVs. The documented TCP
+  demo, restart persistence and an A/B/C standby takeover ran locally with zero
+  errors and zero duplicate effects. Known limits remain as documented; this is a
+  review, not a formal proof, and covers no power loss or CXL hardware.
 
 ### Remaining
 
-1. **Final review, then report/presentation.** Run the full test suite, race
-   detector and vet, and review documentation after the maintainers give the
-   go-ahead. Check the course rules with the team first. Build the report from
+1. **Report/presentation.** The final review is done (see above). Check the
+   course rules with the team first. Build the report from
    the REPORT.md files above, distinguishing measured facts from future work and
    keeping the limitations.
 2. **Future work only: a small financial workload.** An account-transfer service as a

@@ -179,5 +179,5 @@ Medians in ops/s:
 
 One node, one allocation and 5 repetitions per point. No statistical tests were
 run. This is a loopback measurement of process-shared memory on one Linux host.
-The repository has not yet had its final submission-readiness review: the full
-`go test ./...`, `go test -race ./...` and `go vet ./...` pass is deferred.
+The repository's final review (tests, race detector, vet and a code and
+documentation read-through) was done after this run; see `AGENT_HANDOFF.md`.

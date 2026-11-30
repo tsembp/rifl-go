@@ -1,7 +1,7 @@
 # Proposal: RIFL state in shared memory (CXL-inspired)
 
-Status: draft for agreement between both team members. Nothing here is
-implemented yet.
+Status: this was the draft agreed between both team members. A, B and C are
+now implemented; see the implementation status below.
 
 ## 1. Goal and what we claim
 
@@ -197,7 +197,7 @@ keep their slots and only see a delay.
 The work is Linux-only and needs no new dependencies (`syscall.Mmap`,
 `syscall.Flock`, `sync/atomic`).
 
-1. `internal/shm`: create and attach the region, the layout and header
+1. `shm/` (the package as built; originally planned as `internal/shm`): create and attach the region, the layout and header
    validation, with unit tests.
 2. Slots plus the bbolt `PersistentCounter` behind them. This is configuration
    B, and it checks the transport on its own.
