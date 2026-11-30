@@ -199,8 +199,9 @@ The current slot format omits `AddRequest.Padding`, while TCP serializes it.
 Thus the recorded 100-byte-configured runs are not payload-matched transport
 comparisons. Preserve the observations, but do not label A/B ratios as pure
 transport speedups. A future matched comparison could use zero padding on both
-paths or implement equivalent payload transfer and rerun; no such rerun has
-been performed. The layout-only TCP comparisons are unaffected by this mismatch.
+paths or implement equivalent payload transfer and rerun. The zero-padding
+rerun is `benchmark-results/shm-nopayload-20261130-u24`; equal non-zero payloads have
+not been tested. The layout-only TCP comparisons are unaffected by this mismatch.
 C and tmpfs-backed bbolt also have weaker durability than disk-backed bbolt;
 process-crash tests do not establish power-loss durability.
 

@@ -1,0 +1,8 @@
+Throwaway check, not part of the measured results (2026-11-30, run on the benchmark node).
+Config A (rifl-server + rifl-bench, persistent TCP, 4 workers, 2000 requests, no warmup),
+loopback transmit bytes from /proc/net/dev delta, requests and replies together:
+  payload=0    lo_tx_bytes=358088  per_request=179
+  payload=100  lo_tx_bytes=567276  per_request=283
+Padding therefore adds about 104 bytes per request on the TCP path and none at zero.
+Configurations B and C copy no Padding into the shared-memory slot (shm/server.go Client.Call),
+so they never transmit it. The summary CSVs also record payload_bytes=0 for every point.

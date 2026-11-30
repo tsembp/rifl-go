@@ -145,10 +145,22 @@ universal speedup.
   the pending execution, and distinguishes pending stats from pending adds.
   Regression tests cover queued and answered requests with both B and C.
 - Documented the benchmark payload mismatch: A serialized the configured
-  100-byte padding, B/C did not. Existing raw results are preserved; no rerun
-  was performed. A/B ratios describe the measured implementations, not a pure
+  100-byte padding, B/C did not. Existing raw results are preserved. A/B ratios in
+  them describe the measured implementations, not a pure
   transport effect. Disk/tmpfs comparisons within A or B keep payload handling
   fixed. C additionally has weaker durability than disk-backed A/B.
+- **Matched-payload rerun (30 November 2026):**
+  benchmark-results/shm-nopayload-20261130-u24 (REPORT.md). One d430 node (pc812,
+  Ubuntu 24.04.5), zero padding on all paths, disk-backed bbolt, 4 workers, 4 and
+  1,024 clients, 5 repetitions, 30 valid points. Medians: A/B/C 1,890 / 2,339 /
+  355,200 ops/s (4 clients) and 1,619 / 1,786 / 320,198 (1,024). B/A is 1.24x and
+  1.10x; C/B is 152x and 179x. A's change from removing padding is within the
+  9% variation seen for B between allocations. An earlier Ubuntu 22.04 allocation
+  of the same experiment (pc852, benchmark-results/shm-nopayload-20261130; B/A
+  1.13x and 1.10x) is kept as a second data point. C's 4.2 GB latency file stays
+  outside git (full raw archive in ~/rifl-raw/shm-nopayload-20261130-u24, SHA-256 in the
+  report). It does not replace the older results, supports no CXL hardware claim,
+  and tests no power loss.
 - README and result reports now state the current implementation and scope.
 - Focused shared-memory tests and race checks passed after the fix. The broader
   final review and full-repository checks are pending the maintainers' go-ahead.

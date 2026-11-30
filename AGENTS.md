@@ -83,7 +83,10 @@ as a Linux MAP_SHARED file (/dev/shm) shared by processes on ONE machine:
   measurement).
 - Benchmark caveat: TCP transmits configured Padding, but shm slots omit it.
   Existing 100-byte A/B/C results are not payload-matched transport comparisons.
-  Preserve data and disclose this; no matched-payload rerun has been performed.
+  Preserve data and disclose this. The zero-padding rerun on one node is
+  benchmark-results/shm-nopayload-20261130-u24 (Ubuntu 24.04; B/A 1.24x and 1.10x
+  against 1.29x and 1.20x). A padding effect could not be separated from
+  between-allocation variation of about 10%. Keep the old data.
   Within-configuration disk/tmpfs comparisons keep payload handling fixed.
 - Keep C's per-request latency files out of git: they reach GBs. Failover runs
   use --no-failover-latency.

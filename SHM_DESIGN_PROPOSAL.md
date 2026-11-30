@@ -45,7 +45,8 @@ Implementation status (30 November 2026): A, B and C are implemented and
 merged into main. This document preserves the original design rationale; see
 [the results index](benchmark-results/README.md) for measured results.
 The benchmark configured padding that only TCP transmitted, so the recorded
-A/B ratios do not isolate transport cost. No matched-payload rerun was done.
+A/B ratios do not isolate transport cost. A zero-padding rerun is in
+`benchmark-results/shm-nopayload-20261130-u24`.
 
 ## 2. Three configurations to compare
 

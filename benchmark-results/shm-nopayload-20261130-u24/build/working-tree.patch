@@ -1,0 +1,195 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index aef6208..385a8d5 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -83,7 +83,9 @@ as a Linux MAP_SHARED file (/dev/shm) shared by processes on ONE machine:
+   measurement).
+ - Benchmark caveat: TCP transmits configured Padding, but shm slots omit it.
+   Existing 100-byte A/B/C results are not payload-matched transport comparisons.
+-  Preserve data and disclose this; no matched-payload rerun has been performed.
++  Preserve data and disclose this. The zero-padding rerun on one node is
++  benchmark-results/shm-nopayload-20261130 (B/A 1.13x and 1.10x, not 1.29x and
++  1.20x); use it for A/B transport comparisons and keep the old data.
+   Within-configuration disk/tmpfs comparisons keep payload handling fixed.
+ - Keep C's per-request latency files out of git: they reach GBs. Failover runs
+   use --no-failover-latency.
+diff --git a/AGENT_HANDOFF.md b/AGENT_HANDOFF.md
+index 9fc10c5..be1d486 100644
+--- a/AGENT_HANDOFF.md
++++ b/AGENT_HANDOFF.md
+@@ -145,10 +145,19 @@ universal speedup.
+   the pending execution, and distinguishes pending stats from pending adds.
+   Regression tests cover queued and answered requests with both B and C.
+ - Documented the benchmark payload mismatch: A serialized the configured
+-  100-byte padding, B/C did not. Existing raw results are preserved; no rerun
+-  was performed. A/B ratios describe the measured implementations, not a pure
++  100-byte padding, B/C did not. Existing raw results are preserved. A/B ratios in
++  them describe the measured implementations, not a pure
+   transport effect. Disk/tmpfs comparisons within A or B keep payload handling
+   fixed. C additionally has weaker durability than disk-backed A/B.
++- **Matched-payload rerun (30 November 2026):**
++  benchmark-results/shm-nopayload-20261130 (REPORT.md). One d430 node (pc852,
++  Ubuntu 22.04.2, not 24.04 as before), zero padding on all paths, disk-backed
++  bbolt, 4 workers, 4 and 1,024 clients, 5 repetitions, 30 valid points. Medians:
++  A/B/C 2,153 / 2,432 / 356,142 ops/s (4 clients) and 1,682 / 1,846 / 324,720
++  (1,024). B/A is 1.13x and 1.10x; C/B is 146x and 176x. C's 4.3 GB latency file
++  stays outside git (full raw archive kept in ~/rifl-raw/shm-nopayload-20261130,
++  SHA-256 in the report). It does not replace the older results, supports no CXL
++  hardware claim, and tests no power loss. Changes uncommitted at this point.
+ - README and result reports now state the current implementation and scope.
+ - Focused shared-memory tests and race checks passed after the fix. The broader
+   final review and full-repository checks are pending the maintainers' go-ahead.
+diff --git a/BENCHMARKS.md b/BENCHMARKS.md
+index 4e67168..925c4cb 100644
+--- a/BENCHMARKS.md
++++ b/BENCHMARKS.md
+@@ -199,8 +199,9 @@ The current slot format omits `AddRequest.Padding`, while TCP serializes it.
+ Thus the recorded 100-byte-configured runs are not payload-matched transport
+ comparisons. Preserve the observations, but do not label A/B ratios as pure
+ transport speedups. A future matched comparison could use zero padding on both
+-paths or implement equivalent payload transfer and rerun; no such rerun has
+-been performed. The layout-only TCP comparisons are unaffected by this mismatch.
++paths or implement equivalent payload transfer and rerun. The zero-padding
++rerun is `benchmark-results/shm-nopayload-20261130`; equal non-zero payloads have
++not been tested. The layout-only TCP comparisons are unaffected by this mismatch.
+ C and tmpfs-backed bbolt also have weaker durability than disk-backed bbolt;
+ process-crash tests do not establish power-loss durability.
+ 
+diff --git a/README.md b/README.md
+index fbe1342..d8e58c1 100644
+--- a/README.md
++++ b/README.md
+@@ -196,7 +196,9 @@ v3 candidate is superseded, and `EXPERIMENT_RESULTS.md` is historical.
+ 
+ The A/B/C runs configured 100-byte padding, but TCP transmitted it while the
+ shared-memory slots omitted it. Their A/B ratios compare the measured
+-implementations, not transport alone. No matched-payload rerun has been done.
++implementations, not transport alone. A zero-padding rerun on one node
++([report](benchmark-results/shm-nopayload-20261130/REPORT.md)) measured B at
++1.13x A with 4 clients and 1.10x with 1,024, against the earlier 1.29x and 1.20x.
+ Also, C removes disk durability as well as bbolt overhead: its large speedup
+ must not be presented as a CXL hardware speedup. See the report caveats.
+ 
+@@ -271,7 +273,8 @@ bare-metal profile and native deployment workflow are in
+    replacement machine; it is not implemented.
+ 2. A small financial demonstration could extend the counter workload; it is not
+    part of the completed implementation.
+-3. A matched-payload A/B experiment would strengthen the transport comparison.
++3. The matched-payload (zero padding) A/B/C rerun is done; a version that
++   transfers equal non-zero payloads on both paths is not.
+ 
+ ## References
+ 
+diff --git a/SHM_DESIGN_PROPOSAL.md b/SHM_DESIGN_PROPOSAL.md
+index d40c0d1..2982ca3 100644
+--- a/SHM_DESIGN_PROPOSAL.md
++++ b/SHM_DESIGN_PROPOSAL.md
+@@ -45,7 +45,8 @@ Implementation status (30 November 2026): A, B and C are implemented and
+ merged into main. This document preserves the original design rationale; see
+ [the results index](benchmark-results/README.md) for measured results.
+ The benchmark configured padding that only TCP transmitted, so the recorded
+-A/B ratios do not isolate transport cost. No matched-payload rerun was done.
++A/B ratios do not isolate transport cost. A zero-padding rerun is in
++`benchmark-results/shm-nopayload-20261130`.
+ 
+ ## 2. Three configurations to compare
+ 
+diff --git a/benchmark-results/README.md b/benchmark-results/README.md
+index 7076f38..131c4d4 100644
+--- a/benchmark-results/README.md
++++ b/benchmark-results/README.md
+@@ -28,6 +28,7 @@ Shared-memory extension (one node; see [SHM_DESIGN_PROPOSAL.md](../SHM_DESIGN_PR
+ | Throughput, failover and batch GC | A: TCP loopback + bbolt, B: shm + bbolt, C: shm state | [Report](shm-20261113/REPORT.md) |
+ | Failover takeover timing (20 repetitions; corrects the first run's max-latency reading) | A, B, C | [Report](shm-failover-20261113/REPORT.md) |
+ | bbolt on a memory-backed filesystem (`/dev/shm`), as a stand-in for a CXL-backed filesystem | A, B (disk vs tmpfs) | [Report](shm-tmpfs-20261114/REPORT.md) |
++| Matched payload: zero padding on all paths, disk-backed bbolt (Ubuntu 22.04 node; supersedes the 100-byte A/B ratios for transport comparison) | A, B, C | [Report](shm-nopayload-20261130/REPORT.md) |
+ 
+ For the final storage layout use `composite2-20261111`, not the superseded
+ `composite-20261111`. For takeover timing use `shm-failover-20261113`, not the
+@@ -38,7 +39,7 @@ longest-request values in the first shared-memory run.
+ slots carry the counter fields and omit `AddRequest.Padding`. Counter semantics
+ are the same, but transmitted payloads are not matched. The recorded numbers
+ remain observations of these implementations; A/B ratios are not an isolated
+-measurement of transport cost. No matched-payload rerun has been performed.
++measurement of transport cost. The zero-padding rerun is `shm-nopayload-20261130`.
+ Within-configuration disk/tmpfs comparisons retain the same payload handling.
+ 
+ Shared-memory experiments run on one Linux host with local DRAM, not CXL
+diff --git a/benchmark-results/shm-20261113/REPORT.md b/benchmark-results/shm-20261113/REPORT.md
+index e813469..3ff9fc7 100644
+--- a/benchmark-results/shm-20261113/REPORT.md
++++ b/benchmark-results/shm-20261113/REPORT.md
+@@ -38,7 +38,8 @@ expected completion counts. Every batch point also passed
+ slots carry the counter fields and omit `AddRequest.Padding`. Counter semantics
+ are the same, but transmitted payloads are not matched. The recorded numbers
+ remain observations of these implementations; A/B ratios are not an isolated
+-measurement of transport cost. No matched-payload rerun has been performed.
++measurement of transport cost. A zero-padding rerun on a different allocation
++(Ubuntu 22.04) is in `../shm-nopayload-20261130`; it gives B/A of 1.13x and 1.10x.
+ Within-configuration disk/tmpfs comparisons retain the same payload handling.
+ 
+ ## Throughput
+@@ -161,6 +162,7 @@ repetition, so these support comparing medians only.
+ - CXL hardware latency or bandwidth.
+ - Multi-host coherence or cross-machine takeover.
+ - Power-loss durability for C.
+-- A payload-matched measurement of transport cost.
++- A payload-matched measurement of transport cost (see `../shm-nopayload-20261130`
++  for a zero-padding rerun; this run's A/B ratios stay mismatched).
+ - Two-machine network costs. For those, see `../composite2-20261111`, which
+   used the same storage code.
+diff --git a/benchmark-results/shm-tmpfs-20261114/REPORT.md b/benchmark-results/shm-tmpfs-20261114/REPORT.md
+index 8831269..6edc093 100644
+--- a/benchmark-results/shm-tmpfs-20261114/REPORT.md
++++ b/benchmark-results/shm-tmpfs-20261114/REPORT.md
+@@ -35,7 +35,8 @@ These numbers describe a local-memory stand-in for "bbolt on memory", not a
+ slots carry the counter fields and omit `AddRequest.Padding`. Counter semantics
+ are the same, but transmitted payloads are not matched. The recorded numbers
+ remain observations of these implementations; A/B ratios are not an isolated
+-measurement of transport cost. No matched-payload rerun has been performed.
++measurement of transport cost. A zero-padding rerun on a different allocation
++(Ubuntu 22.04) is in `../shm-nopayload-20261130`; it gives B/A of 1.13x and 1.10x.
+ Within-configuration disk/tmpfs comparisons retain the same payload handling.
+ 
+ Same workloads as the disk runs:
+diff --git a/scripts/cloudlab/shm_compare.py b/scripts/cloudlab/shm_compare.py
+index 4c49956..0a67dde 100755
+--- a/scripts/cloudlab/shm_compare.py
++++ b/scripts/cloudlab/shm_compare.py
+@@ -143,7 +143,7 @@ class Runner:
+                         configs={k: v for k, v in {'A': 'TCP loopback + bbolt', 'B': 'shm slots + bbolt',
+                                                    'C': 'shm slots + shm state'}.items() if k in self.a.configs},
+                         throughput=dict(clients=[4, 1024], workers=4, duration_seconds=15, warmup=2048,
+-                                        repeats=self.a.repeats, payload_bytes=100),
++                                        repeats=self.a.repeats, payload_bytes=self.a.payload_bytes),
+                         batch=dict(records_per_client=[100, 1000, 10000], workers=[1, 4], repeats=self.a.repeats),
+                         failover=dict(duration='10s', kill_after_seconds=5, workers=4, clients=4,
+                                       repeats=self.a.failover_repeats or self.a.repeats, signal='SIGKILL'),
+@@ -174,7 +174,7 @@ class Runner:
+         try:
+             self.ssh(ready)
+             args = [f'{self.remote}/rifl-bench', *transport, '-implementation', 'protected',
+-                    '-repeats', '1', '-timeout', '5s', '-payload-bytes', '100', '-seed', '452',
++                    '-repeats', '1', '-timeout', '5s', '-payload-bytes', str(self.a.payload_bytes), '-seed', '452',
+                     '-client-prefix', f'{self.a.run_id}-{tag}',
+                     '-out', f'{self.remote}/{summary}-summary.csv',
+                     '-latency-out', f'{self.remote}/{summary}-latency.csv',
+@@ -187,6 +187,8 @@ class Runner:
+         with (self.local / f'{summary}-summary.csv').open() as source:
+             row = list(csv.DictReader(source))[-1]
+         problems = [k for k in ('errors', 'attempt_errors', 'duplicate_effects') if int(row[k])] + expect(row)
++        if int(row['payload_bytes']) != self.a.payload_bytes:
++            problems.append('payload_bytes')
+         if problems:
+             self.log(f'{tag}: INVALID {problems}: {row}')
+             raise RuntimeError(f'{tag} failed validation; stopping so it can be documented')
+@@ -280,6 +282,9 @@ def main():
+     parser.add_argument('--run-id', required=True)
+     parser.add_argument('--data-dir', default='/var/tmp', help='disk directory for bbolt files')
+     parser.add_argument('--out', help='local results folder (default benchmark-results/<run-id>)')
++    parser.add_argument('--payload-bytes', type=int, default=100,
++                        help='request padding for the benchmark (default 100, as in earlier runs); '
++                             'note only TCP transmits padding, the shm transport ignores it')
+     parser.add_argument('--repeats', type=int, default=5)
+     parser.add_argument('--failover-repeats', type=int, help='failover repetitions (default --repeats)')
+     parser.add_argument('--configs', default='ABC', type=lambda v: [c for c in v.upper() if c in CONFIGS],

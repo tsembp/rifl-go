@@ -1,0 +1,41 @@
+diff --git a/scripts/cloudlab/shm_compare.py b/scripts/cloudlab/shm_compare.py
+index 4c49956..0a67dde 100755
+--- a/scripts/cloudlab/shm_compare.py
++++ b/scripts/cloudlab/shm_compare.py
+@@ -143,7 +143,7 @@ class Runner:
+                         configs={k: v for k, v in {'A': 'TCP loopback + bbolt', 'B': 'shm slots + bbolt',
+                                                    'C': 'shm slots + shm state'}.items() if k in self.a.configs},
+                         throughput=dict(clients=[4, 1024], workers=4, duration_seconds=15, warmup=2048,
+-                                        repeats=self.a.repeats, payload_bytes=100),
++                                        repeats=self.a.repeats, payload_bytes=self.a.payload_bytes),
+                         batch=dict(records_per_client=[100, 1000, 10000], workers=[1, 4], repeats=self.a.repeats),
+                         failover=dict(duration='10s', kill_after_seconds=5, workers=4, clients=4,
+                                       repeats=self.a.failover_repeats or self.a.repeats, signal='SIGKILL'),
+@@ -174,7 +174,7 @@ class Runner:
+         try:
+             self.ssh(ready)
+             args = [f'{self.remote}/rifl-bench', *transport, '-implementation', 'protected',
+-                    '-repeats', '1', '-timeout', '5s', '-payload-bytes', '100', '-seed', '452',
++                    '-repeats', '1', '-timeout', '5s', '-payload-bytes', str(self.a.payload_bytes), '-seed', '452',
+                     '-client-prefix', f'{self.a.run_id}-{tag}',
+                     '-out', f'{self.remote}/{summary}-summary.csv',
+                     '-latency-out', f'{self.remote}/{summary}-latency.csv',
+@@ -187,6 +187,8 @@ class Runner:
+         with (self.local / f'{summary}-summary.csv').open() as source:
+             row = list(csv.DictReader(source))[-1]
+         problems = [k for k in ('errors', 'attempt_errors', 'duplicate_effects') if int(row[k])] + expect(row)
++        if int(row['payload_bytes']) != self.a.payload_bytes:
++            problems.append('payload_bytes')
+         if problems:
+             self.log(f'{tag}: INVALID {problems}: {row}')
+             raise RuntimeError(f'{tag} failed validation; stopping so it can be documented')
+@@ -280,6 +282,9 @@ def main():
+     parser.add_argument('--run-id', required=True)
+     parser.add_argument('--data-dir', default='/var/tmp', help='disk directory for bbolt files')
+     parser.add_argument('--out', help='local results folder (default benchmark-results/<run-id>)')
++    parser.add_argument('--payload-bytes', type=int, default=100,
++                        help='request padding for the benchmark (default 100, as in earlier runs); '
++                             'note only TCP transmits padding, the shm transport ignores it')
+     parser.add_argument('--repeats', type=int, default=5)
+     parser.add_argument('--failover-repeats', type=int, help='failover repetitions (default --repeats)')
+     parser.add_argument('--configs', default='ABC', type=lambda v: [c for c in v.upper() if c in CONFIGS],

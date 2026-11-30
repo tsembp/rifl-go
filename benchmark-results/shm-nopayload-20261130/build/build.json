@@ -1,0 +1,14 @@
+{
+  "head": "e681cc22fd77ab25bcc78232496fbbad36d9e881",
+  "note": "HEAD plus working-tree.patch; exact source in source.tar.gz",
+  "compiler": "go version go1.27.0 linux/amd64",
+  "cgo": false,
+  "buildvcs": false,
+  "sha256": {
+    "rifl-bench": "120ddd170260eb18d5036ff98b53cb42992b0e426c4b685b07f6061955234cdb",
+    "rifl-server": "022d28a4b7ea82ce46e0e1d58183b03b32fa6a4a22371c8e01e01bb2747c0973",
+    "rifl-shmserver": "435d6936e848ca49adc681cd2874ac98c5a9c9cda95b6d51412fd0b172073487",
+    "source.tar.gz": "ede33eab5af7591a0b057323f7956b756dd9380dfa82e7af2fa32602529879ba",
+    "working-tree.patch": "e455231e57ef95f60fb5a8d7a6044079aac308e6e407f19a1f3b58fb09e4ce19"
+  }
+}

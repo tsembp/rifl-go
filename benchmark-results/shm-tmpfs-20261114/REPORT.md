@@ -35,7 +35,8 @@ These numbers describe a local-memory stand-in for "bbolt on memory", not a
 slots carry the counter fields and omit `AddRequest.Padding`. Counter semantics
 are the same, but transmitted payloads are not matched. The recorded numbers
 remain observations of these implementations; A/B ratios are not an isolated
-measurement of transport cost. No matched-payload rerun has been performed.
+measurement of transport cost. A zero-padding rerun on a different allocation
+(Ubuntu 24.04) is in `../shm-nopayload-20261130-u24`; it gives B/A of 1.24x and 1.10x.
 Within-configuration disk/tmpfs comparisons retain the same payload handling.
 
 Same workloads as the disk runs:

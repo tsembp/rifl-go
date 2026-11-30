@@ -28,6 +28,8 @@ Shared-memory extension (one node; see [SHM_DESIGN_PROPOSAL.md](../SHM_DESIGN_PR
 | Throughput, failover and batch GC | A: TCP loopback + bbolt, B: shm + bbolt, C: shm state | [Report](shm-20261113/REPORT.md) |
 | Failover takeover timing (20 repetitions; corrects the first run's max-latency reading) | A, B, C | [Report](shm-failover-20261113/REPORT.md) |
 | bbolt on a memory-backed filesystem (`/dev/shm`), as a stand-in for a CXL-backed filesystem | A, B (disk vs tmpfs) | [Report](shm-tmpfs-20261114/REPORT.md) |
+| Matched payload: zero padding on all paths, disk-backed bbolt, Ubuntu 24.04 (main matched-payload run; use alongside the 100-byte run, not instead of it) | A, B, C | [Report](shm-nopayload-20261130-u24/REPORT.md) |
+| Same experiment on a second allocation, Ubuntu 22.04 (shows between-allocation variation) | A, B, C | [Report](shm-nopayload-20261130/REPORT.md) |
 
 For the final storage layout use `composite2-20261111`, not the superseded
 `composite-20261111`. For takeover timing use `shm-failover-20261113`, not the
@@ -38,7 +40,7 @@ longest-request values in the first shared-memory run.
 slots carry the counter fields and omit `AddRequest.Padding`. Counter semantics
 are the same, but transmitted payloads are not matched. The recorded numbers
 remain observations of these implementations; A/B ratios are not an isolated
-measurement of transport cost. No matched-payload rerun has been performed.
+measurement of transport cost. The zero-padding rerun is `shm-nopayload-20261130-u24`.
 Within-configuration disk/tmpfs comparisons retain the same payload handling.
 
 Shared-memory experiments run on one Linux host with local DRAM, not CXL

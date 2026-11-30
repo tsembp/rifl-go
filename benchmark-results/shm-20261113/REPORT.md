@@ -38,7 +38,8 @@ expected completion counts. Every batch point also passed
 slots carry the counter fields and omit `AddRequest.Padding`. Counter semantics
 are the same, but transmitted payloads are not matched. The recorded numbers
 remain observations of these implementations; A/B ratios are not an isolated
-measurement of transport cost. No matched-payload rerun has been performed.
+measurement of transport cost. A zero-padding rerun on a different allocation
+(Ubuntu 24.04) is in `../shm-nopayload-20261130-u24`; it gives B/A of 1.24x and 1.10x.
 Within-configuration disk/tmpfs comparisons retain the same payload handling.
 
 ## Throughput
@@ -161,6 +162,7 @@ repetition, so these support comparing medians only.
 - CXL hardware latency or bandwidth.
 - Multi-host coherence or cross-machine takeover.
 - Power-loss durability for C.
-- A payload-matched measurement of transport cost.
+- A payload-matched measurement of transport cost (see `../shm-nopayload-20261130-u24`
+  for a zero-padding rerun; this run's A/B ratios stay mismatched).
 - Two-machine network costs. For those, see `../composite2-20261111`, which
   used the same storage code.

@@ -1,0 +1,57 @@
+{
+  "run": "shm-nopayload-20261130-u24",
+  "data_dir": "/var/tmp/shm-nopayload-20261130-u24",
+  "region_dir": "/dev/shm",
+  "build": {
+    "head": "e681cc22fd77ab25bcc78232496fbbad36d9e881",
+    "note": "HEAD plus working-tree.patch; exact source in source.tar.gz",
+    "compiler": "go version go1.27.0 linux/amd64",
+    "cgo": false,
+    "buildvcs": false,
+    "sha256": {
+      "rifl-bench": "120ddd170260eb18d5036ff98b53cb42992b0e426c4b685b07f6061955234cdb",
+      "rifl-server": "022d28a4b7ea82ce46e0e1d58183b03b32fa6a4a22371c8e01e01bb2747c0973",
+      "rifl-shmserver": "435d6936e848ca49adc681cd2874ac98c5a9c9cda95b6d51412fd0b172073487",
+      "source.tar.gz": "ede33eab5af7591a0b057323f7956b756dd9380dfa82e7af2fa32602529879ba",
+      "working-tree.patch": "4747b3d1201e9fc94cf4274bff507dd5b99d54f67a72229811ab6b411ec40656"
+    }
+  },
+  "configs": {
+    "A": "TCP loopback + bbolt",
+    "B": "shm slots + bbolt",
+    "C": "shm slots + shm state"
+  },
+  "throughput": {
+    "clients": [
+      4,
+      1024
+    ],
+    "workers": 4,
+    "duration_seconds": 15,
+    "warmup": 2048,
+    "repeats": 5,
+    "payload_bytes": 0
+  },
+  "batch": {
+    "records_per_client": [
+      100,
+      1000,
+      10000
+    ],
+    "workers": [
+      1,
+      4
+    ],
+    "repeats": 5
+  },
+  "failover": {
+    "duration": "10s",
+    "kill_after_seconds": 5,
+    "workers": 4,
+    "clients": 4,
+    "repeats": 5,
+    "signal": "SIGKILL"
+  },
+  "storage_sync": "bbolt defaults",
+  "order": "rotates by point and repeat"
+}

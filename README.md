@@ -196,7 +196,11 @@ v3 candidate is superseded, and `EXPERIMENT_RESULTS.md` is historical.
 
 The A/B/C runs configured 100-byte padding, but TCP transmitted it while the
 shared-memory slots omitted it. Their A/B ratios compare the measured
-implementations, not transport alone. No matched-payload rerun has been done.
+implementations, not transport alone. A zero-padding rerun on one node
+([report](benchmark-results/shm-nopayload-20261130-u24/REPORT.md)) measured B at
+1.24x A with 4 clients and 1.10x with 1,024, against the earlier 1.29x and 1.20x.
+The data cannot separate a padding effect from run-to-run variation between
+allocations, which is about 10%.
 Also, C removes disk durability as well as bbolt overhead: its large speedup
 must not be presented as a CXL hardware speedup. See the report caveats.
 
@@ -271,7 +275,8 @@ bare-metal profile and native deployment workflow are in
    replacement machine; it is not implemented.
 2. A small financial demonstration could extend the counter workload; it is not
    part of the completed implementation.
-3. A matched-payload A/B experiment would strengthen the transport comparison.
+3. The matched-payload (zero padding) A/B/C rerun is done; a version that
+   transfers equal non-zero payloads on both paths is not.
 
 ## References
 
