@@ -10,8 +10,8 @@ configurations rotated between points.
 
 | Config | Requests travel over | RIFL state lives in | Survives |
 |---|---|---|---|
-| A | TCP `net/rpc`, **loopback** | bbolt file, synced | process crash, power loss |
-| B | shared-memory slots | bbolt file, synced | process crash, power loss |
+| A | TCP `net/rpc`, **loopback** | bbolt file, synced | process crash; synced disk (power loss untested) |
+| B | shared-memory slots | bbolt file, synced | process crash; synced disk (power loss untested) |
 | C | shared-memory slots | shared-memory region | process crash only |
 
 **Scope of the measurements:**
@@ -33,9 +33,18 @@ All 138 points passed validation: zero errors, zero duplicate effects, and the
 expected completion counts. Every batch point also passed
 `-verify-batch-ack`. No points were discarded.
 
+**Payload limitation (clarified 30 November 2026):** the runner configured
+100 bytes of padding, but only TCP serialized those bytes. The shared-memory
+slots carry the counter fields and omit `AddRequest.Padding`. Counter semantics
+are the same, but transmitted payloads are not matched. The recorded numbers
+remain observations of these implementations; A/B ratios are not an isolated
+measurement of transport cost. No matched-payload rerun has been performed.
+Within-configuration disk/tmpfs comparisons retain the same payload handling.
+
 ## Throughput
 
-4 workers, 15-second runs, 2,048 warmup requests, 100-byte payload,
+4 workers, 15-second runs, 2,048 warmup requests, 100-byte configured padding
+(transmitted only by A; see limitation above),
 5 repetitions. Throughput is the median with the [min–max] range; latency is
 the median of the per-repetition values.
 
@@ -48,9 +57,10 @@ the median of the per-repetition values.
 | 1,024 | B | 1,962.3 [1,955.2–1,978.0] | 1.852 ms | 3.029 ms |
 | 1,024 | C | 325,482 [315,709–335,087] | 0.008 ms | 0.035 ms |
 
-- **A vs B (the cost of the transport).** Replacing loopback TCP with shared
-  slots gives 1.29× the throughput at 4 clients and 1.20× at 1,024. The median
-  latency drops by about 0.66 ms (4 clients) and 0.55 ms (1,024 clients).
+- **A vs B (implementation comparison).** B reached 1.29× A's throughput
+  at 4 clients and 1.20× at 1,024. Median latency was lower by about 0.66 ms
+  and 0.55 ms respectively. This includes different payload handling, so it
+  does not isolate the benefit of replacing TCP with shared-memory slots.
 - **B vs C (the cost of storage).** Removing the synchronous disk commit gives
   about 160× (4 clients) and 165× (1,024 clients) more throughput. B is still
   bound by bbolt's disk syncs.
@@ -151,5 +161,6 @@ repetition, so these support comparing medians only.
 - CXL hardware latency or bandwidth.
 - Multi-host coherence or cross-machine takeover.
 - Power-loss durability for C.
+- A payload-matched measurement of transport cost.
 - Two-machine network costs. For those, see `../composite2-20261111`, which
   used the same storage code.

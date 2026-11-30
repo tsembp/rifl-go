@@ -64,8 +64,11 @@ as a Linux MAP_SHARED file (/dev/shm) shared by processes on ONE machine:
   boundary advance and reclamation in one log entry.
 - Never evict an unacknowledged record. A full per-client ring returns the
   ambiguous CodeRetry before execution, never a definitive refusal.
-- Client timeouts leave the request in its slot; retrying the same ID collects
-  that execution. Test-only crash hooks in shm.State must not become controls.
+- Client timeouts leave the request in its slot; retrying the same ID and Delta
+  collects that execution. A changed Delta must return CodeConflict without
+  consuming the original pending call. Pending stats must not be mistaken for
+  adds. Padding is not a semantic argument. Test-only crash hooks in shm.State
+  must not become controls.
 - Claims: exactly-once across server process crashes and disk-free takeover on
   one host. Not claimed: CXL hardware performance, multi-host coherence, or
   power-loss survival for C (CXL memory is not persistent).
@@ -78,6 +81,10 @@ as a Linux MAP_SHARED file (/dev/shm) shared by processes on ONE machine:
   shm-failover-20261113 (20-repetition takeover) and shm-tmpfs-20261114 (A/B
   with bbolt on /dev/shm, a stand-in for a CXL-backed filesystem; not a CXL
   measurement).
+- Benchmark caveat: TCP transmits configured Padding, but shm slots omit it.
+  Existing 100-byte A/B/C results are not payload-matched transport comparisons.
+  Preserve data and disclose this; no matched-payload rerun has been performed.
+  Within-configuration disk/tmpfs comparisons keep payload handling fixed.
 - Keep C's per-request latency files out of git: they reach GBs. Failover runs
   use --no-failover-latency.
 - Refer to course staff only as "the instructor".

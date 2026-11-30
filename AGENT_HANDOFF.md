@@ -1,6 +1,6 @@
 # Agent Handoff
 
-Last updated: 14 November 2026
+Last updated: 30 November 2026
 
 ## Project objective
 
@@ -17,8 +17,9 @@ full RIFL, replication, or power-loss tolerance.
 
 ## Current implementation
 
-The conventional message-based implementation and its benchmark suite are
-complete.
+The conventional message-based implementation, schema v3, and the CXL-inspired
+shared-memory extension are on main. The benchmark runs are complete; see the
+qualification below before using transport ratios.
 
 - `rpc.go` defines request and reply types and the in-memory `Counter`.
 - `client.go` assigns a random 128-bit client ID and increasing sequence number,
@@ -34,7 +35,9 @@ complete.
   workloads, CSV output, latency samples, timelines, and SVG summaries.
 - `cloudlab/` contains the three-node bare-metal profile and deployment scripts.
 - `BENCHMARKS.md` documents the experiment rules and commands.
-- `EXPERIMENT_RESULTS.md` contains the completed CloudLab results.
+- `EXPERIMENT_RESULTS.md` contains the historical Ubuntu 22.04 results.
+- `benchmark-results/README.md` indexes later paired GC/layout comparisons and
+  the one-host shared-memory experiments; these are the final selected reports.
 
 ## Correctness invariants
 
@@ -79,7 +82,7 @@ go test -race ./...
 go vet ./...
 ```
 
-## Completed CloudLab evaluation
+## Historical CloudLab evaluation
 
 Measurements were collected on three CloudLab `d430` bare-metal nodes running
 Ubuntu 22.04. Each ordinary performance point used five independent repetitions
@@ -121,8 +124,8 @@ universal speedup.
   It was merged to main in PR #1.
 - **Shared-memory (CXL-inspired) extension**, as designed in
   SHM_DESIGN_PROPOSAL.md: configurations A (TCP + bbolt), B (shm slots + bbolt)
-  and C (shm slots + shm state), with owner/standby takeover. It is on branch
-  `shm-design`, PR #2. Results, all on one CloudLab d430 node:
+  and C (shm slots + shm state), with owner/standby takeover. PR #2 is merged
+  into main. Results, all on one CloudLab d430 node:
   - benchmark-results/shm-20261113: throughput, batch acknowledgement and a
     first failover run.
   - benchmark-results/shm-failover-20261113: 20-repetition takeover timing.
@@ -135,12 +138,30 @@ universal speedup.
   version supports a restart or a standby on the same machine
   (`cmd/server -standby-lock`), not failover to another machine.
 
+### Wrap-up changes (30 November)
+
+- Fixed the shared-memory client's pending timeout path: it now remembers the
+  original Delta as well as the ID, rejects a changed Delta without consuming
+  the pending execution, and distinguishes pending stats from pending adds.
+  Regression tests cover queued and answered requests with both B and C.
+- Documented the benchmark payload mismatch: A serialized the configured
+  100-byte padding, B/C did not. Existing raw results are preserved; no rerun
+  was performed. A/B ratios describe the measured implementations, not a pure
+  transport effect. Disk/tmpfs comparisons within A or B keep payload handling
+  fixed. C additionally has weaker durability than disk-backed A/B.
+- README and result reports now state the current implementation and scope.
+- Focused shared-memory tests and race checks passed after the fix. The broader
+  final review and full-repository checks are pending the maintainers' go-ahead.
+  Do not describe submission readiness as verified until that review is done.
+
 ### Remaining
 
-1. **Final report.** Check the course rules with the team first. Build it from
+1. **Final review, then report/presentation.** Run the full test suite, race
+   detector and vet, and review documentation after the maintainers give the
+   go-ahead. Check the course rules with the team first. Build the report from
    the REPORT.md files above, distinguishing measured facts from future work and
    keeping the limitations.
-2. **Optional: a small financial workload.** An account-transfer service as a
+2. **Future work only: a small financial workload.** An account-transfer service as a
    second non-idempotent workload: durable balances, validation, and an atomic
    transfer plus completion record. It should reuse the existing request,
    retry, acknowledgement and stale-request rules. No exchange, order book, UI
@@ -152,13 +173,15 @@ universal speedup.
 
 ## Repository state at handoff
 
-- main includes PR #1: schema v3 and the GC follow-up results.
-- Branch `shm-design` (PR #2, open) adds the shared-memory package, the
+- main includes PR #1 (schema v3 and GC results) and PR #2 (shared memory).
+- The merged shared-memory work includes the shared-memory package, the
   `cmd/shmserver` owner/standby server, `cmd/bench -transport shm`,
   scripts/shm/failover.sh, scripts/cloudlab/shm_compare.py and the three shm
   result folders.
 - The full raw archive of shm-20261113 (about 434 MB) exceeds GitHub's file
-  limit. Only `results-reduced.tar.gz` is committed.
+  limit. Only `results-reduced.tar.gz` is committed; retain the external full
+  archive separately. Committed summaries and reduced archives support the
+  reported figures. Do not claim all raw samples are in Git.
 
 Preserve committed measurement data and put new experiments in a new results
 folder. Do not commit, push, add dependencies, or change the project scope

@@ -1,7 +1,7 @@
 # Benchmark results
 
-These runs compare the retry-only baseline, the original protected server from
-commit `6a50b38`, and the uncommitted per-client GC optimization. They use the same
+The initial paired sweeps below compare the retry-only baseline, the original
+protected server from commit `6a50b38`, and the v2 per-client GC optimization. They use the same
 CloudLab d430 allocation and binaries, Ubuntu 24.04, private-network TCP RPC, and
 bbolt's normal synchronous durability. Each point has five repetitions, a fresh
 database/server process, 100-byte payload, persistent worker connections, and
@@ -29,10 +29,26 @@ Shared-memory extension (one node; see [SHM_DESIGN_PROPOSAL.md](../SHM_DESIGN_PR
 | Failover takeover timing (20 repetitions; corrects the first run's max-latency reading) | A, B, C | [Report](shm-failover-20261113/REPORT.md) |
 | bbolt on a memory-backed filesystem (`/dev/shm`), as a stand-in for a CXL-backed filesystem | A, B (disk vs tmpfs) | [Report](shm-tmpfs-20261114/REPORT.md) |
 
+For the final storage layout use `composite2-20261111`, not the superseded
+`composite-20261111`. For takeover timing use `shm-failover-20261113`, not the
+longest-request values in the first shared-memory run.
+
+**Payload limitation (clarified 30 November 2026):** the runner configured
+100 bytes of padding, but only TCP serialized those bytes. The shared-memory
+slots carry the counter fields and omit `AddRequest.Padding`. Counter semantics
+are the same, but transmitted payloads are not matched. The recorded numbers
+remain observations of these implementations; A/B ratios are not an isolated
+measurement of transport cost. No matched-payload rerun has been performed.
+Within-configuration disk/tmpfs comparisons retain the same payload handling.
+
+Shared-memory experiments run on one Linux host with local DRAM, not CXL
+hardware. C and tmpfs-backed databases do not survive machine/power loss.
+Disk-backed A/B use normal bbolt sync, but power-loss durability was not tested.
+
 Follow-up folders keep `build/build.json` (binary hashes), the working-tree patch
 and source archive, but not the compiled binaries.
 
-Each run directory contains:
+The initial paired sweep directories contain:
 
 - `comparison.md` and `comparison.csv`: medians and per-point min/max ranges.
 - `*-summary.csv`: the individual measured repetitions.
@@ -49,7 +65,7 @@ adjust those before reusing them elsewhere.
 
 The first sweep exposes a trade-off: per-client GC improves throughput at high
 client counts but regresses at four clients. The follow-up traced this to one
-extra page written per commit, and the v3 layout removes it. These results are not CXL or
-cross-server failover measurements. The older Ubuntu 22.04 measurements in the
+extra page written per commit, and the v3 layout removes it. These results are not CXL hardware or
+cross-machine failover measurements. The older Ubuntu 22.04 measurements in the
 root `EXPERIMENT_RESULTS.md` remain historical results and should not be treated
 as a paired comparison with these runs.

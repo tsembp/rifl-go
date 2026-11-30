@@ -11,8 +11,9 @@ without duplicate detection can repeat its side effects.
 
 This project studies how unique logical request IDs and saved results make
 retries safe, and what coordination and performance costs they introduce.
-The initial implementation uses conventional TCP RPC. A comparison with shared
-memory between Go processes, inspired by CXL-SHM, is a possible later extension.
+The implementation compares conventional TCP RPC with shared memory between Go
+processes, inspired by CXL-SHM. The shared-memory model runs on one Linux host;
+it does not use CXL hardware.
 
 ## Current prototype
 
@@ -28,8 +29,10 @@ memory between Go processes, inspired by CXL-SHM, is a possible later extension.
   preserving duplicate protection and original results across server restarts.
 - Durable per-client acknowledgement boundaries, atomic completion-record
   reclamation, and stale-request rejection after records have been deleted.
-- Per-client completion buckets with ordered binary sequence keys, so durable GC
-  visits only the acknowledging client's records below its boundary.
+- A flat completion bucket with composite client-ID/ordered-sequence keys, so
+  durable GC visits only the acknowledging client's records below its boundary.
+- Shared-memory request/reply slots with either bbolt or shared-region state,
+  including a redo log and same-host owner/standby takeover.
 - The original in-memory counter, retained for comparison and tests.
 - Tests over loopback TCP, including lost responses, concurrent duplicates,
   database reopen, and abrupt server-process termination at transaction boundaries.
@@ -82,9 +85,11 @@ is implemented; results for the previous flat completion layout are recorded in
 [benchmark-results](benchmark-results/README.md), including raw data and
 environment/source provenance. The v2 per-client buckets improved high-client
 scaling but regressed by about 16% at four clients; the current v3 composite keys
-keep the scaling and reduce that gap to about 2%. Financial workloads are future work. No CXL
-hardware or emulation is implemented yet. The application client opens one TCP
-connection per attempt; the benchmark also supports persistent worker connections.
+keep the scaling and reduce that gap to about 2%. Financial workloads remain
+future work. The CXL-inspired extension models process-shared memory on one
+host; it does not model CXL hardware latency, bandwidth, or multi-host coherence.
+The application client opens one TCP connection per attempt; the benchmark also
+supports persistent worker connections.
 
 ### Completion storage and migration
 
@@ -166,7 +171,8 @@ As a stand-in, we ran the unmodified A and B servers with the bbolt file on
 just cheap there. Throughput rose 3.4–8.8× over the disk runs, and exactly-once
 effects held across 40 standby takeovers. bbolt itself then becomes the cost:
 B on tmpfs is still 18–31× slower than C's purpose-built shared-memory state.
-tmpfs is local DRAM, so this is an optimistic bound, not a CXL measurement
+tmpfs is local DRAM, so this is a local-memory stand-in, not a CXL measurement
+or a proven bound on CXL performance
 ([report](benchmark-results/shm-tmpfs-20261114/REPORT.md)).
 
 ### Shared-memory extension
@@ -180,9 +186,24 @@ when the owner dies. `cmd/bench -transport shm` drives it.
 `scripts/cloudlab/shm_compare.py` runs the single-node comparison. These are
 process-shared memory measurements on one machine, not CXL hardware results.
 
+### Reading the final results
+
+Use the [results index](benchmark-results/README.md) to select experiments:
+`composite2-20261111` is the final storage-layout comparison; `shm-20261113`
+contains A/B/C throughput; `shm-failover-20261113` has the corrected 20-repetition
+takeover timing; `shm-tmpfs-20261114` studies memory-backed bbolt files. The first
+v3 candidate is superseded, and `EXPERIMENT_RESULTS.md` is historical.
+
+The A/B/C runs configured 100-byte padding, but TCP transmitted it while the
+shared-memory slots omitted it. Their A/B ratios compare the measured
+implementations, not transport alone. No matched-payload rerun has been done.
+Also, C removes disk durability as well as bbolt overhead: its large speedup
+must not be presented as a CXL hardware speedup. See the report caveats.
+
 ## Run
 
-Requires Go 1.22 or newer. Uses `go.etcd.io/bbolt` for embedded transactional storage.
+Requires Go 1.22 or newer. Uses `go.etcd.io/bbolt` for embedded transactional
+storage. The shared-memory extension requires Linux.
 
 Start a server:
 
@@ -223,8 +244,10 @@ and ambiguous storage failures. Storage tests cover migration from both v1 layou
 rollback and process crashes during migration, original-result/error preservation,
 cross-client isolation, numeric key order, multi-page GC including partial batches
 between neighbouring clients, and overlong client IDs.
-They do not simulate power loss or replace a
-formal correctness proof.
+Shared-memory tests also cover timeout retries that change the increment amount,
+rejecting them without consuming the original pending request, with both bbolt
+and shared-region state. They do not simulate power loss or replace a formal
+correctness proof.
 
 ## Benchmark
 
@@ -241,12 +264,14 @@ and interpretation guidance are in [BENCHMARKS.md](BENCHMARKS.md). A three-node
 bare-metal profile and native deployment workflow are in
 [cloudlab/README.md](cloudlab/README.md); Docker is not required.
 
-## Next steps
+## Future work
 
 1. Cross-machine takeover (the CXL setting) would need a lease or fencing
    mechanism in place of the local `flock`, and storage reachable from the
    replacement machine; it is not implemented.
-2. Add a small financial demonstration if time permits.
+2. A small financial demonstration could extend the counter workload; it is not
+   part of the completed implementation.
+3. A matched-payload A/B experiment would strengthen the transport comparison.
 
 ## References
 

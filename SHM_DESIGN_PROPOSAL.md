@@ -41,6 +41,12 @@ for compute nodes.
 - survival of power loss or machine crash (CXL memory is not persistent);
 - generic transactional RPC or full RIFL.
 
+Implementation status (30 November 2026): A, B and C are implemented and
+merged into main. This document preserves the original design rationale; see
+[the results index](benchmark-results/README.md) for measured results.
+The benchmark configured padding that only TCP transmitted, so the recorded
+A/B ratios do not isolate transport cost. No matched-payload rerun was done.
+
 ## 2. Three configurations to compare
 
 We compare three configurations so that we can separate the effect of the
@@ -48,11 +54,12 @@ transport from the effect of storage:
 
 | | Transport | RIFL state | Survives |
 |---|---|---|---|
-| A (today) | TCP `net/rpc` | bbolt file, synced | process crash, power loss |
-| B | shared-memory slots | bbolt file, synced | process crash, power loss |
+| A (today) | TCP `net/rpc` | bbolt file, synced | process crash; synced disk (power loss untested) |
+| B | shared-memory slots | bbolt file, synced | process crash; synced disk (power loss untested) |
 | C (main proposal) | shared-memory slots | shared memory | process crash only |
 
-- A vs B shows the cost of TCP.
+- A vs B was intended to isolate transport cost; the measured implementation
+  comparison also includes different padding handling, as noted above.
 - B vs C shows the cost of synchronous disk commits.
 
 C is expected to be much faster. The report must state that C buys this speed

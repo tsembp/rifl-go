@@ -27,13 +27,21 @@ of the local disk.
   coordination between machines.
 - The data does not survive power loss or a machine crash, as for C.
 
-So these numbers are an optimistic bound on what "bbolt on memory" could give,
-not a CXL measurement.
+These numbers describe a local-memory stand-in for "bbolt on memory", not a
++CXL measurement or a proven bound on CXL performance.
+
+**Payload limitation (clarified 30 November 2026):** the runner configured
+100 bytes of padding, but only TCP serialized those bytes. The shared-memory
+slots carry the counter fields and omit `AddRequest.Padding`. Counter semantics
+are the same, but transmitted payloads are not matched. The recorded numbers
+remain observations of these implementations; A/B ratios are not an isolated
+measurement of transport cost. No matched-payload rerun has been performed.
+Within-configuration disk/tmpfs comparisons retain the same payload handling.
 
 Same workloads as the disk runs:
 
 - **Throughput:** 4 workers, 15-second runs, 2,048 warmup requests, 100-byte
-  payload, 5 repetitions.
+  configured padding (transmitted only by A), 5 repetitions.
 - **Batch acknowledgement:** B = 100, 1,000 and 10,000 records per client,
   W = 1 or 4 workers, 5 repetitions.
 - **Failover:** 20 repetitions, SIGKILL after 5 seconds of a 10-second run.
@@ -56,9 +64,10 @@ Median ops/s with the [min–max] range over 5 repetitions. The disk column is
 
 - **Unmodified bbolt gets 3.4–8.8× faster** once its file is in memory. The
   synchronous disk flush was the dominant cost on disk.
-- **The transport now matters more.** With the disk gone, B (shared-memory
+- **The implementation gap widens.** With the disk gone, B (shared-memory
   slots) is 2.6× A (loopback TCP) at 4 clients and 1.9× at 1,024. On disk the
-  gap was 1.2–1.3×.
+  gap was 1.2–1.3×. Different payload handling prevents attributing this gap
+  solely to transport.
 - **C is still well ahead:** 375,175 ops/s at 4 clients and 325,482 at 1,024,
   which is 18× and 31× B on tmpfs. What remains in B is bbolt itself:
   copy-on-write B+tree pages, JSON-encoded completion values and the commit
@@ -109,8 +118,7 @@ milliseconds from the recorded kill time. The disk column is
 
 ## Claims supported by this run
 
-- **The instructor's suggestion works for our implementation without code
-  changes.** The bbolt-based RIFL server (A or B) runs unchanged on a
+- **A local-memory stand-in works without code changes.** The bbolt-based RIFL server (A or B) runs unchanged on a
   memory-backed filesystem, keeps exactly-once effects across standby takeover,
   and gains 3.4–8.8× throughput because the disk flush disappears.
 - **Remaining cost is the storage engine, not the medium.** Even on memory,
@@ -118,6 +126,8 @@ milliseconds from the recorded kill time. The disk column is
 
 ## Claims not supported
 
+- **A payload-matched transport comparison.** TCP sends padding that the
+  shared-memory slots omit.
 - **CXL hardware.** CXL memory latency, bandwidth and persistence were not
   measured; tmpfs is local DRAM and is optimistic.
 - **A CXL-backed filesystem shared across machines.** Neither the filesystem nor

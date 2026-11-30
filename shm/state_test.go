@@ -159,3 +159,67 @@ func TestServeAndClientTimeoutRetrySameID(t *testing.T) {
 		t.Fatalf("add after stats: %+v %v", reply, err)
 	}
 }
+
+func TestTimeoutRetryRejectsChangedDelta(t *testing.T) {
+	for _, backend := range []string{"shm", "bbolt"} {
+		for _, replied := range []bool{false, true} {
+			name := backend + "/queued"
+			if replied {
+				name = backend + "/replied"
+			}
+			t.Run(name, func(t *testing.T) {
+				r, _ := newRegion(t, Config{Slots: 1, Clients: 4, Records: 4})
+				var h Handler = NewState(r, 1)
+				if backend == "bbolt" {
+					counter, err := riflrpc.OpenCounter(filepath.Join(t.TempDir(), "counter.db"))
+					if err != nil {
+						t.Fatal(err)
+					}
+					t.Cleanup(func() { counter.Close() })
+					h = CounterHandler{Counter: counter}
+				}
+				client, err := NewClient(r, 0)
+				if err != nil {
+					t.Fatal(err)
+				}
+				original := req("c", 1, 4, 1)
+				// Publish without a server, deterministically leaving a pending call.
+				expired, cancel := context.WithCancel(context.Background())
+				cancel()
+				if _, err := client.Call(expired, original); !errors.Is(err, ErrTimeout) {
+					t.Fatalf("initial call: %v, want timeout", err)
+				}
+				startServer := func() {
+					ctx, stop := context.WithCancel(context.Background())
+					done := make(chan struct{})
+					go func() { Serve(ctx, r, h); close(done) }()
+					t.Cleanup(func() { stop(); <-done })
+				}
+				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+				defer cancel()
+				if replied {
+					startServer()
+					if err := client.wait(ctx, r.slot(0)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				changed := original
+				changed.Delta = 9
+				if _, err := client.Call(ctx, changed); !errors.Is(err, CodeConflict) {
+					t.Fatalf("changed delta: %v, want conflict", err)
+				}
+				if !replied {
+					startServer()
+				}
+				// Rejection must leave the original execution available to collect.
+				original.Padding = []byte("transport-only data may change")
+				if reply, err := client.Call(ctx, original); err != nil || reply.Value != 4 {
+					t.Fatalf("original retry: %+v %v", reply, err)
+				}
+				if reply, err := client.Call(ctx, req("c", 2, 1, 2)); err != nil || reply.Value != 5 {
+					t.Fatalf("next call: %+v %v; want value 5", reply, err)
+				}
+			})
+		}
+	}
+}

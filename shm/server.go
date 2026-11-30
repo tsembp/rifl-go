@@ -100,7 +100,13 @@ func Serve(ctx context.Context, r *Region, h Handler) {
 type Client struct {
 	r       *Region
 	slot    int
-	pending *riflrpc.RequestID // request left in the slot by a timed-out call
+	pending *pendingCall // request left in the slot by a timed-out call
+}
+
+type pendingCall struct {
+	id    riflrpc.RequestID
+	delta int64
+	stats bool
 }
 
 // NewClient binds a client to a slot index.
@@ -128,10 +134,14 @@ func (c *Client) Call(ctx context.Context, req riflrpc.AddRequest) (riflrpc.AddR
 	r, slot := c.r, c.r.slot(c.slot)
 	if c.pending != nil {
 		// A previous call timed out. Its request is still in the slot.
+		same := !c.pending.stats && c.pending.id == req.ID
+		if same && c.pending.delta != req.Delta {
+			// Do not consume or overwrite the original pending execution.
+			return riflrpc.AddReply{}, CodeConflict
+		}
 		if err := c.wait(ctx, slot); err != nil {
 			return riflrpc.AddReply{}, err
 		}
-		same := *c.pending == req.ID
 		c.pending = nil
 		if same {
 			return c.take(slot)
@@ -145,8 +155,7 @@ func (c *Client) Call(ctx context.Context, req riflrpc.AddRequest) (riflrpc.AddR
 	r.put(slot+sFirst, req.FirstIncomplete)
 	atomic.StoreUint64(r.word(slot+sState), slotRequest)
 	if err := c.wait(ctx, slot); err != nil {
-		id := req.ID
-		c.pending = &id
+		c.pending = &pendingCall{id: req.ID, delta: req.Delta}
 		return riflrpc.AddReply{}, err
 	}
 	return c.take(slot)
@@ -163,7 +172,7 @@ func (c *Client) Stats(ctx context.Context) (riflrpc.ServiceStats, error) {
 	atomic.StoreUint64(r.word(slot+sState), slotRequest)
 	if err := c.wait(ctx, slot); err != nil {
 		// Stats has no effect; drop it once the owner answers.
-		c.pending = &riflrpc.RequestID{}
+		c.pending = &pendingCall{stats: true}
 		return riflrpc.ServiceStats{}, err
 	}
 	stats := riflrpc.ServiceStats{
